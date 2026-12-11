@@ -241,10 +241,10 @@ function TimelineChart({ ohlcv, maxVol }: { ohlcv: { t: number; o: number; v: nu
   return (
     <div className="flex items-end gap-[3px] h-32">
       {ohlcv.map((c, i) => (
-        <div key={i} className="flex-1 flex flex-col justify-end group relative min-w-[3px]">
+        <div key={i} className="flex-1 h-full flex items-end group relative min-w-[3px]">
           <div
-            className={`rounded-t-sm ${c.v / maxVol > 0.6 ? "bg-red-500/70" : c.v / maxVol > 0.3 ? "bg-amber-500/70" : "bg-slate-500/70"}`}
-            style={{ height: `${(c.v / maxVol) * 100}%` }}
+            className={`w-full rounded-t-sm ${c.v / maxVol > 0.6 ? "bg-red-500/70" : c.v / maxVol > 0.3 ? "bg-amber-500/70" : "bg-slate-500/70"}`}
+            style={{ height: `${Math.max((c.v / maxVol) * 100, 2)}%` }}
           />
           <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block whitespace-nowrap bg-black/90 text-[10px] px-2 py-1 rounded border border-white/10 z-10">
             {new Date(c.t * 1000).toLocaleTimeString()} · vol ${fmt(c.v)} · price ${c.o.toPrecision(4)}

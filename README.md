@@ -53,7 +53,9 @@ COINGECKO_API_KEY=your_key   # never commit real keys
 
 ## Screenshots
 
-See `screenshots/`.
+| | |
+|---|---|
+| ![Dashboard](screenshots/home.png) | ![Token analysis](screenshots/token-full.png) |
 
 ---
 Market data by [CoinGecko](https://www.coingecko.com/en/api) · Built for the Long Tail: AI Agents with Coingecko Data hackathon (Dec 2026).

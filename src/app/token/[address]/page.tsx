@@ -21,14 +21,14 @@ type Analysis = {
   exit: null | { positionValueUsd: number; executionValueUsd: number; avgPriceImpactPct: number; worstPoolImpactPct: number; level: string; note: string };
 };
 
-const LEVEL_STYLE: Record<string, string> = {
-  HEALTHY: "text-emerald-400 border-emerald-500/40 bg-emerald-500/10",
-  ELEVATED: "text-amber-400 border-amber-500/40 bg-amber-500/10",
-  HIGH: "text-orange-400 border-orange-500/40 bg-orange-500/10",
-  CRITICAL: "text-red-400 border-red-500/40 bg-red-500/10",
+const LV: Record<string, string> = {
+  HEALTHY: "text-emerald-300 bg-emerald-500/10",
+  ELEVATED: "text-amber-300 bg-amber-500/10",
+  HIGH: "text-orange-300 bg-orange-500/10",
+  CRITICAL: "text-red-300 bg-red-500/10",
 };
 
-// Client-side constant-product exit sim, mirrors src/lib/risk.ts (same math on pool reserve data).
+// Client-side constant-product exit sim, mirrors src/lib/risk.ts.
 function clientSim(pools: Analysis["pools"], price: number, amount: number, symbol: string) {
   let usable = pools
     .map((p) => ({ address: p.address, name: p.name, reserveInUsd: Number(p.reserve_in_usd) }))
@@ -54,6 +54,13 @@ function clientSim(pools: Analysis["pools"], price: number, amount: number, symb
   return { positionValueUsd: posVal, executionValueUsd: received + remaining * price, avgPriceImpactPct: impact, worstPoolImpactPct: worst, level: levelFor(Math.max(0, Math.min(100, impact / 25 * 100))), unsoldPct: posVal > 0 ? (remaining * price) / posVal * 100 : 0, poolsUsed: usable.length };
 }
 
+const usd = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(2)}`);
+const fmt = (n: number, d = 0) => n.toLocaleString(undefined, { maximumFractionDigits: d });
+
+function scoreColor(v: number) {
+  return v >= 75 ? "bg-red-500" : v >= 55 ? "bg-orange-500" : v >= 35 ? "bg-amber-500" : "bg-emerald-500";
+}
+
 export default function TokenPage() {
   const { address } = useParams<{ address: string }>() as { address: string };
   const [data, setData] = useState<Analysis | null>(null);
@@ -74,134 +81,194 @@ export default function TokenPage() {
     [data, price, amountStr],
   );
 
-  const fmt = (n: number, d = 0) => n.toLocaleString(undefined, { maximumFractionDigits: d });
-  const usd = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(2)}`);
-
   const maxVol = data ? Math.max(...data.ohlcv.map((c) => c.v), 1) : 1;
 
   return (
-    <div className="min-h-screen bg-[#0a0e14] text-slate-200">
-      <header className="border-b border-white/10 px-6 py-4 max-w-6xl mx-auto flex items-center gap-3">
-        <Link href="/" className="text-slate-400 hover:text-white">←</Link>
-        <span className="text-xl">🛡️</span>
-        <h1 className="font-bold">SENTINEL</h1>
+    <div className="min-h-screen bg-[#0a0c10] text-slate-200">
+      <header className="border-b border-white/[0.07] sticky top-0 bg-[#0a0c10]/90 backdrop-blur z-40">
+        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="w-6 h-6 rounded-[5px] bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-[11px] font-black text-black">S</span>
+            <span className="font-semibold tracking-tight text-sm">SENTINEL</span>
+          </Link>
+          <Link href="/" className="text-sm text-slate-400 hover:text-white">← Back to scan</Link>
+        </div>
       </header>
-      <main className="max-w-6xl mx-auto px-6 py-8">
-        {error && <p className="text-red-400">Failed to analyze token: {error}</p>}
+
+      <main className="max-w-6xl mx-auto px-6 py-10">
+        {error && <p className="text-red-400 text-sm font-mono">{error}</p>}
         {!data && !error && <p className="text-slate-400 animate-pulse">Gathering CoinGecko signals…</p>}
 
         {data && (
-          <div className="space-y-8">
-            {/* Header */}
-            <div className="flex flex-wrap items-start justify-between gap-6">
+          <div className="space-y-10">
+            {/* Token header row */}
+            <div className="flex flex-wrap items-center justify-between gap-6 pb-6 border-b border-white/[0.07]">
               <div className="flex items-center gap-4">
-                {data.token.image_url && <img src={data.token.image_url} alt="" className="w-12 h-12 rounded-full" />}
+                {data.token.image_url ? <img src={data.token.image_url} alt="" className="w-11 h-11 rounded-full" /> : <div className="w-11 h-11 rounded-full bg-white/10" />}
                 <div>
-                  <h2 className="text-2xl font-bold">{data.token.name} <span className="text-slate-500 font-normal">({data.token.symbol})</span></h2>
-                  <p className="text-xs text-slate-500 font-mono break-all max-w-md">{data.token.address}</p>
+                  <h1 className="text-2xl font-semibold tracking-tight">{data.token.name}<span className="text-slate-500 font-normal"> · {data.token.symbol}</span></h1>
+                  <p className="text-[11px] text-slate-600 font-mono">{data.token.address}</p>
                 </div>
               </div>
-              <div className="flex gap-6 text-sm">
-                <Stat label="Price" value={`$${Number(data.token.price_usd).toFixed(6)}`} />
-                <Stat label="FDV" value={usd(Number(data.token.fdv_usd || 0))} />
-                <Stat label="24h Vol" value={usd(Number(data.token.volume_usd?.h24 || 0))} />
-                <Stat label="Liquidity" value={usd(Number(data.token.total_reserve_in_usd || 0))} />
-                <Stat label="24h Δ" value={`${Number(data.token.price_change_percentage?.h24 || 0).toFixed(1)}%`} />
+              <div className="flex gap-8">
+                <M label="Price" v={`$${Number(data.token.price_usd).toPrecision(4)}`} />
+                <M label="FDV" v={usd(Number(data.token.fdv_usd || 0))} />
+                <M label="24h Δ" v={`${Number(data.token.price_change_percentage?.h24 || 0) >= 0 ? "+" : ""}${Number(data.token.price_change_percentage?.h24 || 0).toFixed(1)}%`} tone={Number(data.token.price_change_percentage?.h24 || 0) >= 0 ? "up" : "down"} />
+                <M label="24h Volume" v={usd(Number(data.token.volume_usd?.h24 || 0))} />
+                <M label="Tx 24h" v={fmt(data.pools.reduce((s, p) => s + (parseInt(p.h24_tx_count) || 0), 0))} />
+                <M label="Liquidity" v={usd(Number(data.token.total_reserve_in_usd || 0))} />
               </div>
             </div>
 
-            {/* Risk verdict */}
-            <div className="grid md:grid-cols-3 gap-6">
-              <div className="md:col-span-1 border border-white/10 rounded-xl p-6 flex flex-col items-center gap-3">
-                <div className={`px-4 py-1.5 rounded-full border text-sm font-bold tracking-wide ${LEVEL_STYLE[data.risk.level]}`}>{data.risk.level}</div>
-                <div className="text-6xl font-black tabular-nums">{data.risk.score}<span className="text-2xl text-slate-500">/100</span></div>
-                <p className="text-xs text-slate-500 text-center">Exit-liquidity fragility score · as of {new Date(data.risk.asOf).toLocaleTimeString()}</p>
-                <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            {/* Score + simulator */}
+            <div className="grid md:grid-cols-[280px_1fr] gap-px bg-white/[0.07] border border-white/[0.07] rounded-lg overflow-hidden">
+              <div className="bg-[#0a0c10] p-6 flex flex-col items-center justify-center gap-3">
+                <span className={`text-[11px] font-bold tracking-wider px-3 py-1 rounded ${LV[data.risk.level]}`}>{data.risk.level}</span>
+                <div className="flex items-start">
+                  <span className="text-6xl font-semibold tabular-nums tracking-tight">{data.risk.score}</span>
+                  <span className="text-slate-600 mt-2">/100</span>
+                </div>
+                <div className="w-full h-1 rounded-full bg-white/10 overflow-hidden">
                   <div className={`h-full ${scoreColor(data.risk.score)}`} style={{ width: `${data.risk.score}%` }} />
                 </div>
-                <p className="text-xs text-slate-400 text-center">{data.risk.summary}</p>
+                <p className="text-[11px] text-slate-500 text-center leading-relaxed">{data.risk.summary}</p>
               </div>
 
-              {/* Exit simulator */}
-              <div className="md:col-span-2 border border-white/10 rounded-xl p-6">
-                <h3 className="font-semibold mb-1">Exit Liquidity Simulator</h3>
-                <p className="text-xs text-slate-500 mb-4">Constant-product math on live CoinGecko pool reserves. Max 15% absorption per pool.</p>
-                <div className="flex items-end gap-4 mb-5">
+              <div className="bg-[#0a0c10] p-6">
+                <div className="flex items-baseline justify-between mb-1">
+                  <h3 className="text-sm font-semibold text-slate-200">Exit Liquidity Simulator</h3>
+                  <span className="text-[11px] text-slate-600">constant-product · 15% absorption cap per pool</span>
+                </div>
+                <div className="flex items-end gap-4 my-4">
                   <label className="text-sm">
-                    <span className="block text-slate-400 mb-1">Tokens to sell</span>
-                    <input value={amountStr} onChange={(e) => setAmountStr(e.target.value.replace(/[^\d.]/g, ""))} className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 w-56 font-mono text-sm outline-none focus:border-emerald-500/50" />
+                    <span className="block text-[11px] uppercase tracking-wider text-slate-500 mb-1">Tokens to sell</span>
+                    <input value={amountStr} onChange={(e) => setAmountStr(e.target.value.replace(/[^\d.]/g, ""))} className="bg-white/[0.04] border border-white/10 rounded-md px-3 py-2 w-60 font-mono text-sm tabular-nums outline-none focus:border-amber-400/50" />
                   </label>
-                  <div className="text-sm pb-2 text-slate-400">≈ <span className="text-slate-200 font-semibold">{usd(Number(amountStr) * price)}</span> at market price</div>
+                  <div className="pb-2 text-sm text-slate-400">≈ <span className="text-slate-100 font-medium tabular-nums">{usd(Number(amountStr) * price)}</span></div>
                 </div>
                 {sim && (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Stat label="Position value" value={usd(sim.positionValueUsd)} />
-                    <Stat label="Est. execution value" value={usd(sim.executionValueUsd)} accent />
-                    <Stat label="Est. price impact" value={`${sim.avgPriceImpactPct.toFixed(2)}%`} accent />
-                    <Stat label="Worst pool impact" value={`${sim.worstPoolImpactPct.toFixed(1)}%`} />
-                    <div className="col-span-2 md:col-span-4">
-                      <span className={`text-xs font-bold px-3 py-1 rounded-full border ${LEVEL_STYLE[sim.level]}`}>{sim.level} EXIT RISK</span>
-                      {sim.unsoldPct > 0.01 && (
-                        <p className="text-amber-400 text-xs mt-2">⚠ Only {(100 - sim.unsoldPct).toFixed(0)}% of the position could be routed through {sim.poolsUsed} pool(s) within the 15% absorption cap — the rest has no realistic path out.</p>
-                      )}
-                    </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-white/[0.07] border border-white/[0.07] rounded-md overflow-hidden">
+                    <Cell label="Position value" v={usd(sim.positionValueUsd)} />
+                    <Cell label="Est. execution value" v={usd(sim.executionValueUsd)} />
+                    <Cell label="Est. price impact" v={`${sim.avgPriceImpactPct.toFixed(2)}%`} />
+                    <Cell label="Worst pool impact" v={`${sim.worstPoolImpactPct.toFixed(1)}%`} />
+                  </div>
+                )}
+                {sim && (
+                  <div className="mt-3 flex items-center gap-3">
+                    <span className={`text-[11px] font-bold tracking-wider px-3 py-1 rounded ${LV[sim.level]}`}>{sim.level} EXIT RISK</span>
+                    {sim.unsoldPct > 0.01 && (
+                      <p className="text-amber-400/90 text-xs">
+                        Only {(100 - sim.unsoldPct).toFixed(0)}% routable through {sim.poolsUsed} pool(s) — the rest has no realistic path out.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Risk timeline */}
-            <div className="border border-white/10 rounded-xl p-6">
-              <h3 className="font-semibold mb-1">Risk Timeline — last 24h (hourly)</h3>
-              <p className="text-xs text-slate-500 mb-4">Volume bars with price line, from the deepest pool&apos;s OHLCV via CoinGecko. Fading volume on a rising price is a fragility signal.</p>
+            {/* Timeline */}
+            <div>
+              <div className="flex items-baseline justify-between mb-4">
+                <h3 className="text-sm font-semibold text-slate-200">Risk Timeline — hourly volume, last 24h</h3>
+                <span className="text-[11px] text-slate-600">deepest pool OHLCV · CoinGecko</span>
+              </div>
               {data.ohlcv.length > 1 ? (
-                <TimelineChart ohlcv={data.ohlcv} maxVol={maxVol} />
+                <div className="flex items-end gap-[3px] h-28 border-b border-white/[0.07]">
+                  {data.ohlcv.map((c, i) => (
+                    <div key={i} className="flex-1 h-full flex items-end group relative min-w-[3px]">
+                      <div
+                        className={`w-full rounded-t-sm ${c.v / maxVol > 0.6 ? "bg-red-500/70" : c.v / maxVol > 0.3 ? "bg-amber-500/70" : "bg-slate-600"}`}
+                        style={{ height: `${Math.max((c.v / maxVol) * 100, 2)}%` }}
+                      />
+                      <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block whitespace-nowrap bg-black/90 text-[10px] px-2 py-1 rounded border border-white/10 z-10">
+                        {new Date(c.t * 1000).toLocaleTimeString()} · vol ${fmt(c.v)} · price ${c.o.toPrecision(4)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <p className="text-slate-500 text-sm">No OHLCV history available for this pool (too new or too thin).</p>
               )}
             </div>
 
-            {/* Signals / Explainable AI */}
-            <div className="border border-white/10 rounded-xl p-6">
-              <h3 className="font-semibold mb-1">Signals — every number has a source</h3>
-              <p className="text-xs text-slate-500 mb-4">Deterministic scoring. The agent narrates these values; it never invents one.</p>
-              <div className="space-y-3">
-                {data.risk.signals.map((s) => (
-                  <div key={s.key} className="bg-white/[0.03] rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-1">
-                      <p className="font-medium text-sm">{s.label} <span className="text-slate-500 font-normal">· {s.raw}</span></p>
-                      <span className={`text-xs font-bold px-2 py-0.5 rounded ${dangerChip(s.value)}`}>{s.value}/100 danger · weight {s.weight}</span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-2">
-                      <div className={`h-full ${scoreColor(s.value)}`} style={{ width: `${s.value}%` }} />
-                    </div>
-                    <p className="text-xs text-slate-400">{s.detail}</p>
-                    <p className="text-[11px] text-slate-600 mt-1">Rule: {s.rule} · Source: <span className="font-mono">{s.source}</span></p>
-                  </div>
-                ))}
+            {/* Signals */}
+            <div>
+              <div className="flex items-baseline justify-between mb-4">
+                <h3 className="text-sm font-semibold text-slate-200">Signals</h3>
+                <span className="text-[11px] text-slate-600">deterministic · every number sourced</span>
               </div>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 border-b border-white/[0.07]">
+                    <th className="py-2.5 font-medium">Signal</th>
+                    <th className="py-2.5 font-medium">Value</th>
+                    <th className="py-2.5 font-medium w-48">Danger</th>
+                    <th className="py-2.5 font-medium">Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.risk.signals.map((s) => (
+                    <tr key={s.key} className="border-b border-white/[0.05] align-top">
+                      <td className="py-3">
+                        <p className="font-medium">{s.label}</p>
+                        <p className="text-xs text-slate-500 max-w-md mt-0.5">{s.detail}</p>
+                      </td>
+                      <td className="py-3 font-mono tabular-nums text-slate-200 whitespace-nowrap">{s.raw}</td>
+                      <td className="py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="h-1 w-24 rounded-full bg-white/10 overflow-hidden">
+                            <div className={`h-full ${scoreColor(s.value)}`} style={{ width: `${s.value}%` }} />
+                          </div>
+                          <span className="font-mono tabular-nums text-xs text-slate-400">{s.value}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-600 mt-1">rule: {s.rule}</p>
+                      </td>
+                      <td className="py-3 font-mono text-[10px] text-slate-600 max-w-xs break-all">{s.source}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
 
             {/* Pools + holders */}
-            <div className="grid md:grid-cols-2 gap-6">
-              <div className="border border-white/10 rounded-xl p-6">
-                <h3 className="font-semibold mb-3">Top pools</h3>
-                <div className="space-y-2 text-sm">
-                  {data.pools.map((p) => (
-                    <div key={p.address} className="flex justify-between bg-white/[0.03] rounded px-3 py-2">
-                      <span>{p.name}</span>
-                      <span className="text-slate-400">{usd(Number(p.reserve_in_usd))} depth · {usd(Number(p.h24_volume_usd))} vol</span>
-                    </div>
-                  ))}
-                </div>
+            <div className="grid md:grid-cols-[2fr_1fr] gap-10">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-200 mb-4">Pools</h3>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500 border-b border-white/[0.07]">
+                      <th className="py-2.5 font-medium">Pool</th>
+                      <th className="py-2.5 font-medium text-right">Volume 24h</th>
+                      <th className="py-2.5 font-medium text-right">Tx 24h</th>
+                      <th className="py-2.5 font-medium text-right">Liquidity</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.pools.map((p) => (
+                      <tr key={p.address} className="border-b border-white/[0.05]">
+                        <td className="py-3">{p.name}</td>
+                        <td className="py-3 text-right font-mono tabular-nums">{usd(Number(p.h24_volume_usd))}</td>
+                        <td className="py-3 text-right font-mono tabular-nums text-slate-400">{Number(p.h24_tx_count).toLocaleString()}</td>
+                        <td className="py-3 text-right font-mono tabular-nums text-slate-400">{usd(Number(p.reserve_in_usd))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <div className="border border-white/10 rounded-xl p-6">
-                <h3 className="font-semibold mb-3">Holder concentration</h3>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-200 mb-4">Holder concentration</h3>
                 {data.holders?.top10Pct != null ? (
                   <div className="space-y-3 text-sm">
-                    <p>Top 10 wallets hold <span className="font-bold text-slate-100">{data.holders.top10Pct.toFixed(1)}%</span> of supply.</p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-3xl font-semibold tabular-nums">{data.holders.top10Pct.toFixed(1)}%</span>
+                      <span className="text-slate-500 text-xs">of supply in top 10 wallets</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div className="h-full bg-amber-500" style={{ width: `${Math.min(data.holders.top10Pct, 100)}%` }} />
+                    </div>
                     {data.holders.topWallet && (
-                      <p className="text-xs text-slate-500 font-mono break-all">Largest wallet: {data.holders.topWallet.address.slice(0, 12)}… ({data.holders.topWallet.pct.toFixed(1)}%)</p>
+                      <p className="text-xs text-slate-600 font-mono break-all">largest: {data.holders.topWallet.address.slice(0, 14)}… ({data.holders.topWallet.pct.toFixed(1)}%)</p>
                     )}
                   </div>
                 ) : (
@@ -212,45 +279,30 @@ export default function TokenPage() {
           </div>
         )}
       </main>
-      <footer className="max-w-6xl mx-auto px-6 py-8 text-xs text-slate-600">
-        Market data by CoinGecko · Built for the Long Tail: AI Agents hackathon
+      <footer className="border-t border-white/[0.05]">
+        <div className="max-w-6xl mx-auto px-6 py-6 text-xs text-slate-600 flex justify-between">
+          <span>Market data by <a href="https://www.coingecko.com/en/api" className="hover:text-slate-400">CoinGecko API</a></span>
+          <span>Built for the Long Tail: AI Agents hackathon · Dec 2026</span>
+        </div>
       </footer>
     </div>
   );
 }
 
-const fmt = (n: number, d = 0) => n.toLocaleString(undefined, { maximumFractionDigits: d });
-const usd = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}K` : `$${n.toFixed(2)}`);
-
-function scoreColor(v: number) {
-  return v >= 75 ? "bg-red-500" : v >= 55 ? "bg-orange-500" : v >= 35 ? "bg-amber-500" : "bg-emerald-500";
-}
-function dangerChip(v: number) {
-  return v >= 75 ? "bg-red-500/20 text-red-300" : v >= 55 ? "bg-orange-500/20 text-orange-300" : v >= 35 ? "bg-amber-500/20 text-amber-300" : "bg-emerald-500/20 text-emerald-300";
-}
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function M({ label, v, tone }: { label: string; v: string; tone?: "up" | "down" }) {
   return (
-    <div>
-      <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`text-lg font-bold tabular-nums ${accent ? "text-emerald-300" : ""}`}>{value}</p>
+    <div className="text-right">
+      <p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p>
+      <p className={`text-sm font-medium tabular-nums ${tone === "up" ? "text-emerald-400" : tone === "down" ? "text-red-400" : "text-slate-100"}`}>{v}</p>
     </div>
   );
 }
 
-function TimelineChart({ ohlcv, maxVol }: { ohlcv: { t: number; o: number; v: number }[]; maxVol: number }) {
+function Cell({ label, v }: { label: string; v: string }) {
   return (
-    <div className="flex items-end gap-[3px] h-32">
-      {ohlcv.map((c, i) => (
-        <div key={i} className="flex-1 h-full flex items-end group relative min-w-[3px]">
-          <div
-            className={`w-full rounded-t-sm ${c.v / maxVol > 0.6 ? "bg-red-500/70" : c.v / maxVol > 0.3 ? "bg-amber-500/70" : "bg-slate-500/70"}`}
-            style={{ height: `${Math.max((c.v / maxVol) * 100, 2)}%` }}
-          />
-          <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block whitespace-nowrap bg-black/90 text-[10px] px-2 py-1 rounded border border-white/10 z-10">
-            {new Date(c.t * 1000).toLocaleTimeString()} · vol ${fmt(c.v)} · price ${c.o.toPrecision(4)}
-          </div>
-        </div>
-      ))}
+    <div className="bg-[#0a0c10] px-4 py-3">
+      <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-0.5">{label}</p>
+      <p className="text-base font-medium tabular-nums text-slate-100">{v}</p>
     </div>
   );
 }

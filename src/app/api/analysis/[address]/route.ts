@@ -56,15 +56,18 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ address: st
         total_reserve_in_usd: token.attributes.total_reserve_in_usd,
       },
       holders,
-      pools: pools.slice(0, 5).map((p) => ({
-        id: p.id,
-        address: p.attributes.address,
-        name: p.attributes.name,
-        reserve_in_usd: p.attributes.reserve_in_usd,
-        h24_volume_usd: p.attributes.h24_volume_usd,
-        h24_tx_count: p.attributes.h24_tx_count,
-        pool_created_at: p.attributes.pool_created_at,
-      })),
+      pools: pools.slice(0, 5).map((p) => {
+        const t = p.attributes.transactions?.h24;
+        return {
+          id: p.id,
+          address: p.attributes.address,
+          name: p.attributes.name,
+          reserve_in_usd: p.attributes.reserve_in_usd,
+          h24_volume_usd: p.attributes.volume_usd?.h24 ?? p.attributes.h24_volume_usd ?? "0",
+          h24_tx_count: String((t ? t.buys + t.sells : 0)),
+          pool_created_at: p.attributes.pool_created_at,
+        };
+      }),
       ohlcv,
       risk,
       exit,

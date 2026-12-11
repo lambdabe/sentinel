@@ -31,12 +31,15 @@ No LLM invents numbers. Every signal ships with:
 | Holder concentration | `GET /onchain/networks/solana/tokens/{address}/top_holders` |
 | Volume-trend signal | `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` |
 | Long-tail discovery | `GET /onchain/pools/megafilter?networks=solana` |
+| Portfolio risk | `GET /onchain/wallets/{wallet}/balances?networks=solana` |
 
 Every page displays "Market data by CoinGecko" attribution.
 
 ## How Solana is used
 
-SENTINEL is built for **Solana long-tail tokens**: all onchain analysis runs on the `solana` network (SPL token mint addresses as input, Raydium/Orca/Solana DEX pools, Solana wallet holders). The dashboard lists live Solana pools; users paste any SPL mint address to run a full risk scan.
+SENTINEL is built for **Solana long-tail tokens**: all onchain analysis runs on the `solana` network (SPL token mint addresses as input, Raydium/Orca/Solana DEX pools, Solana wallet holders).
+
+**Wallet connect:** users connect Phantom, Solflare or Backpack directly in the browser. The Portfolio dashboard reads the wallet's live token balances via CoinGecko (`GET /onchain/wallets/{wallet}/balances?networks=solana`), runs the full risk engine on each token, and shows total value, value at HIGH+ risk, and a sortable per-token table (value, balance, 24h change, volume, transactions, liquidity, risk score). Any address can also be scanned without connecting.
 
 ## Run it
 
